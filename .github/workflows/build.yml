@@ -1,0 +1,37 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm install
+      - run: cp node_modules/jsqr/dist/jsQR.js www/jsQR.js
+      - run: npx cap add android
+      - name: Server, permissions and icons
+        run: |
+          cp native/*.java android/app/src/main/java/com/pooyanji/horufbaz/
+          sed -i '/^dependencies {/a\    implementation "org.nanohttpd:nanohttpd:2.3.1"' android/app/build.gradle
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
+          cp -r icons/* android/app/src/main/res/
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horufbaz-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
